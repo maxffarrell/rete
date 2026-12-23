@@ -18,38 +18,49 @@ blood build --release -o rete
 python3 bench.py
 ```
 
-## Collision detection
+## Pure Blood detector experiment
 
-The C bridge links unmodified [SHA1DC](https://github.com/cr-marcstevens/sha1collisiondetection/tree/a06f1adbe5522f3c939cd6a3f13d5ec7f4c1a988/lib)
-under its [MIT license](vendor/sha1dc/LICENSE.txt). Rete follows
-[Git's handling](https://github.com/git/git/blob/v2.56.1/sha1dc_git.c)
-by disabling replacement hashes, keeping detection enabled, and failing with
-status 128 instead of printing an ID for a flagged message.
+The production manifest has no FFI declaration. The C bridge and vendor sources
+are retained for independent test comparisons only. The port implements the mode
+used by Git and Rete, with all 32 upstream checks and rejection on detection.
+It does not expose SHA1DC's optional replacement hashing, callbacks, reduced-round
+test mode or streaming C API. This is an experimental port, not a security audit.
 
-The two SHA-mbles test inputs are hex encodings of the upstream test fixtures at
-the same revision. Unit tests feed them directly through the detector because
-adding a Git blob header changes the message. The benchmark separately compares
-1,175 Git-framed outputs, including 140 edge cases, byte for byte against Git.
+Derived from [SHA1DC by Marc Stevens and Dan Shumow](https://github.com/cr-marcstevens/sha1collisiondetection/tree/a06f1adbe5522f3c939cd6a3f13d5ec7f4c1a988)
+under the [MIT license](vendor/sha1dc/LICENSE.txt). The two embedded SHA-mbles
+fixtures come from that revision. The extended test downloads SHA-256-pinned
+upstream fixtures or accepts a local upstream test directory.
 
-## Measurements
+```sh
+python3 tests/parity.py
+# Full clone required for the exact pre-port baselines
+sh build-gcc.sh
+python3 bench.py ./rete ./rete-c
+python3 bench.py ./rete ./rete-gcc
+```
 
-Both executables used SHA1DC. Median milliseconds per invocation over 30 pairs
-after two warmups, alternating order, warm cache, stdout redirected to /dev/null.
-Each batch runs in one process per tool. The host reported nine available CPUs.
+All 4,103 raw messages (including both SHAttered PDFs and both SHA-mbles files)
+and 100,000 deterministic filter comparisons matched C. A separate check compared
+1,175 Git-framed outputs against Git and C. Raw collision fixtures must be tested
+without the Git header, which changes the message.
 
-| Workload | Git (ms) | Rete (ms) | Git time / Rete time |
-| --- | ---: | ---: | ---: |
-| 1 KiB | 2.015 | 1.246 | 1.62× |
-| 1,000 × 1 KiB | 12.049 | 8.836 | 1.36× |
-| 1 MiB | 5.249 | 4.746 | 1.11× |
-| 16 MiB | 48.032 | 55.251 | 0.87× |
-| 32 × 1 MiB | 100.727 | 29.366 | 3.43× |
+## Comparison with pre-port Rete
 
-At 16 or more paths, Rete hashes independent files on a worker pool and emits
-IDs in argument order. Files of 64 KiB and above use read-only memory mapping.
-The batch improvement uses more CPU cores. Single-file results vary with host
-load, process startup and compiler settings. These timings measure CLI wall time
-for one command and cannot establish a language-wide advantage.
+Linux x86-64, Blood 0.0.19, Clang 19. Two runs per compiler, each with two
+warmups and 30 paired measurements in alternating order. Each value is median
+C elapsed time divided by median Blood elapsed time. Above 1 favors Blood.
+
+| Workload | Clang run 1 | Clang run 2 | GCC run 1 | GCC run 2 |
+|---|---:|---:|---:|---:|
+| 1 KiB | 0.98 | 0.98 | 0.93 | 0.96 |
+| 1,000 × 1 KiB | 1.07 | 1.05 | 1.00 | 1.00 |
+| 1 MiB | 1.02 | 1.03 | 0.95 | 1.01 |
+| 16 MiB | 1.10 | 1.11 | 0.97 | 0.96 |
+| 32 × 1 MiB | 1.14 | 0.93 | 1.15 | 1.07 |
+
+These are end-to-end CLI timings. The improvement varies by workload and compiler.
+Both versions parallelize batches of at least 16 paths and use memory mapping
+from 64 KiB. No consistent overall win was demonstrated.
 
 ## Limits
 
@@ -57,10 +68,3 @@ Use stable regular files with UTF-8 paths up to 256 MiB per file. Concurrent
 truncation of a memory-mapped file can crash the process. No stdin, extra flags,
 repository discovery, SHA-256, filters, or object writes. Error wording differs
 from Git. This is experimental software.
-
-### Optional GCC comparison on Linux
-
-Run `sh build-gcc.sh` then `python3 bench.py ./rete-gcc`. The script builds
-the same SHA1DC and bridge with GCC and runs the Blood tests in an isolated
-directory. Blood still uses Clang. This leaves the default executable intact.
-Compare repeated runs on the same host before choosing a compiler.

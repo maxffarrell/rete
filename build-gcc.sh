@@ -1,17 +1,15 @@
 #!/bin/sh
-# Build the same Blood CLI with only the SHA1DC archive compiled by GCC.
+# Rebuild the pre-port C baselines from the exact GitHub parent revision.
 set -eu
 cd "$(dirname "$0")"
 root=$PWD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp ./*.blood bridge.c "$work/"
-cp -R vendor "$work/"
+git archive 02fd9d019c64262e54621f5ccb713419f5b39c65 > "$work/base.tar"
 cd "$work"
-gcc -O3 -fPIC -c bridge.c vendor/sha1dc/sha1.c vendor/sha1dc/ubc_check.c
-ar rcs libdetector.a bridge.o sha1.o ubc_check.o
-sed -i 's/common: Link.*/common: Link { lib_dirs: ["."], libs: ["detector"] } }/' package.blood
-grep -Fq 'libs: ["detector"]' package.blood
+tar xf base.tar
 blood build --release -o rete
 blood test
-cp rete "$root/rete-gcc"
+sh build-gcc.sh
+cp rete "$root/rete-c"
+cp rete-gcc "$root/rete-gcc"
