@@ -117,3 +117,22 @@ Git's other commands, stdin, writes, or all diagnostics.
 
 GPL-2.0-only for Rete. See [COPYING](COPYING) and [credits and third-party
 licenses](NOTICES.md) for Git contributors, Marc Stevens, Dan Shumow and Anomaly.
+
+### Full suite baseline
+
+On the development host, the linked build's full upstream shell run reported
+33,154 tests in 1,059 scripts, including skips. Five scripts reported 89
+failures. The same five scripts on an unmodified Git build at the pinned
+revision failed on exactly the same cases. This host restricts Unix sockets.
+Hosted CI runs those five scripts in addition to the 23 default scripts.
+
+| Upstream test | Local failing cases in both builds |
+|---|---|
+| t0052 simple IPC | 1–9 |
+| t0301 credential cache | 1–52 |
+| t7528 signed commits with SSH | 2 |
+| t9210 Scalar | 2–4, 7–10, 12–17, 20, 22 |
+| t9211 Scalar clone | 2–9, 11–14 |
+
+These counts are specific to this host and prerequisite set. A matching
+failure is still a failed test. No failing cases are suppressed by the runner.

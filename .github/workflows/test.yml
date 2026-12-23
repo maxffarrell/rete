@@ -46,3 +46,8 @@ jobs:
           sh hybrid/build.sh
           python3 hybrid/compare.py
           sh hybrid/test.sh
+      - name: Exercise IPC, credential cache, SSH signing and Scalar on a hosted runner
+        working-directory: .build/git/t
+        run: |
+          prove -j4 ./t0052-simple-ipc.sh ./t0301-credential-cache.sh \
+            ./t7528-signed-commit-ssh.sh ./t9210-scalar.sh ./t9211-scalar-clone.sh
