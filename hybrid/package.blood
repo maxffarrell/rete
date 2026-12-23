@@ -1,0 +1,5 @@
+Package {
+    name: "retecore"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["rete_*"] }
+}

@@ -3,7 +3,42 @@
 Experimental Git plumbing in [Blood](https://github.com/anomalyco/blood), named after
 the rete mirabile, a branching network of blood vessels in animals.
 
-Rete implements `hash-object --no-filters [--] [FILE...]` for SHA-1 blobs. It computes
+## Linked Git CLI
+
+The Linux x86-64 build below compiles [Git 2.56.1](https://github.com/git/git/tree/03b41523c576f26ad34085378717a0c1b287470f)
+and links a Blood static library into the executable. It runs Git commands
+in-process and installs its own Git helpers under `.build/runtime`. The
+installation stays in this checkout. No system Git binary is overwritten.
+
+```sh
+sh hybrid/build.sh
+.build/runtime/bin/rete status
+python3 hybrid/compare.py
+sh hybrid/test.sh
+# Optional full upstream shell suite
+sh hybrid/test.sh --all
+```
+
+Requires Git, Blood 0.0.19, Clang 19, a C compiler, make, Perl with prove,
+and the development packages for curl, expat, OpenSSL and zlib. The default
+test selection covers 23 upstream scripts and 424 separate CLI comparisons
+with stock Git across SHA-1 and SHA-256 repositories. Git skips some cases
+when optional dependencies are absent. The build disables gettext, Tcl/Tk
+and Rust features. Full Git parity and a complete rewrite remain open goals.
+
+| Path | Blood implementation | Retained from Git |
+|---|---|---|
+| hash-object | Option combinations, input ordering and path mode | CLI parsing, filters, object validation, hashing, reads and writes |
+| stripspace and commit messages | Whitespace cleanup and comment removal | Buffer ownership and configuration |
+| check-ref-format | Slash normalization | Reference validation and branch resolution |
+| Other commands | Shared cleanup where called | Upstream implementation |
+
+The linked CLI uses Git's hashing implementation. The standalone prototype's
+parallel hashing results below do not measure the linked CLI.
+
+## Standalone benchmark
+
+The standalone prototype implements `hash-object --no-filters [--] [FILE...]` for SHA-1 blobs. It computes
 object IDs locally without invoking Git or writing objects. Blood handles Git framing,
 file access, scheduling, and ordered output.
 
