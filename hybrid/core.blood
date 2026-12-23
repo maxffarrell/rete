@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Adapted 2026-12-23 from Git v2.56.1 by Rete contributors.
+// builtin/hash-object.c copyright (C) 2005 Linus Torvalds and Junio C Hamano.
+namespace retecore
+
+// Error numbers index the unchanged diagnostic strings in the Git adapter.
+@export("rete_hash_validate")
+pub fn validate(argc: i32, stdin_count: i32, paths: i32, no_filters: i32, vpath: i32) -> i32 {
+    if paths != 0 {
+        if stdin_count != 0 { return 1 }
+        if argc != 0 { return 2 }
+        if vpath != 0 { return 3 }
+    } else {
+        if vpath != 0 && no_filters != 0 { return 5 }
+        if stdin_count > 1 { return 4 }
+    }
+    0
+}
+
+priv extern service Git {
+    fn input(ctx: u64, index: i32, mode: i32) = "rete_hash_input";
+}
+
+// The adapter owns the descriptors, Git path storage and repository context.
+// -1 is stdin, -2 is a path stream. Nonnegative indices name argv entries.
+@export("rete_hash_run")
+pub fn hash_run(ctx: u64, argc: i32, stdin_count: i32, paths: i32, no_filters: i32, vpath: i32) needs { Git } {
+    if stdin_count != 0 { Git.input(ctx, -1, 0) }
+    let mode: i32 = if no_filters != 0 { 0 } else if vpath != 0 { 1 } else { 2 }
+    let i: i32 = 0
+    while i < argc {
+        Git.input(ctx, i, mode)
+        i += 1
+    }
+    if paths != 0 { Git.input(ctx, -2, mode) }
+}
+
+// builtin/check-ref-format.c: normalize redundant slashes, preserving raw bytes.
+@export("rete_collapse")
+pub fn collapse(mut name: [u8]) -> u64 {
+    let slash = true
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < name.len {
+        let ch = name[i]
+        if ch != 47 || !slash {
+            name[n] = ch
+            n += 1
+        }
+        slash = ch == 47
+        i += 1
+    }
+    n
+}
+
+// strbuf.c: Git's character table treats only SP, HT, LF and CR as whitespace.
+@export("rete_strip")
+pub fn strip(mut buf: [u8], prefix: [u8], comments: i32) -> u64 {
+    if buf.len == 0 { return 0 }
+    let size = buf.len - 1
+    let i: u64 = 0
+    let out: u64 = 0
+    let blank = false
+    while i < size {
+        let start = i
+        while i < size && buf[i] != 10 { i += 1 }
+        let end = i
+        if i < size { i += 1 }
+        if comments != 0 && std.bytes.starts_with(buf[start..size], prefix) { continue }
+        while end > start {
+            let ch = buf[end - 1]
+            if ch != 32 && ch != 9 && ch != 13 { break }
+            end -= 1
+        }
+        if end == start { blank = true; continue }
+        if blank && out > 0 { buf[out] = 10; out += 1 }
+        blank = false
+        let j = start
+        while j < end { buf[out] = buf[j]; j += 1; out += 1 }
+        buf[out] = 10
+        out += 1
+    }
+    out
+}

@@ -22,3 +22,16 @@ affiliated with the Git project.
 - **Blood** © 2026 Anomaly, [MIT](notices/Blood-MIT.txt).
   [Compiler and standard library](https://github.com/anomalyco/blood/tree/v0.0.19).
   See also [Blood's third-party notices](https://github.com/anomalyco/blood/blob/v0.0.19/THIRD-PARTY-NOTICES.md).
+
+## Linked Git build
+
+On December 23, 2026, Rete contributors adapted Git 2.56.1
+[builtin/hash-object.c](https://github.com/git/git/blob/v2.56.1/builtin/hash-object.c)
+(copyright 2005 Linus Torvalds and Junio C Hamano),
+[builtin/check-ref-format.c](https://github.com/git/git/blob/v2.56.1/builtin/check-ref-format.c)
+and [strbuf.c](https://github.com/git/git/blob/v2.56.1/strbuf.c)
+(copyright Git contributors). The translated functions, patch and glue under
+`hybrid/` use GPL-2.0-only. The build obtains the corresponding Git source
+at commit `03b41523c576f26ad34085378717a0c1b287470f`. It retains upstream
+notices. Source for the modifications and their build instructions is in this
+repository. Git's individual third-party components keep their original terms.
