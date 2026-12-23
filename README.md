@@ -68,3 +68,21 @@ Use stable regular files with UTF-8 paths up to 256 MiB per file. Concurrent
 truncation of a memory-mapped file can crash the process. No stdin, extra flags,
 repository discovery, SHA-256, filters, or object writes. Error wording differs
 from Git. This is experimental software.
+
+## Git compatibility suite
+
+Run `python3 tests/git.py` after building. The tests compare IDs, exit status,
+error presence, output order, and absence of object writes. The suite includes
+empty input lists, the optional `--` delimiter, CRLF attributes, unusual paths,
+missing files, binary data, and batch and mapping thresholds. Run
+`python3 tests/parity.py` for raw SHA1DC decisions. It needs a C compiler and
+downloads pinned upstream fixtures unless given a local fixture directory.
+
+These cases adapt the relevant portions of Git's t1007 and t0013. They cover
+the supported file-only SHA-1 mode. They do not establish compatibility with
+Git's other commands, stdin, writes, or all diagnostics.
+
+## License
+
+GPL-2.0-only for Rete. See [COPYING](COPYING) and [credits and third-party
+licenses](NOTICES.md) for Git contributors, Marc Stevens, Dan Shumow and Anomaly.

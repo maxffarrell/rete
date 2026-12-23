@@ -1,0 +1,39 @@
+name: Git compatibility
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install pinned Blood toolchain
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -eu
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/anomalyco/blood/19b3c4916dc218be23beda9a10f2d89bcba96e9b/tools/install/install.sh -o install.sh
+          echo "2e2c0e901fda87443130bc45e69678974c581a466e645b441b3dc0d0dfe44ab8  install.sh" | sha256sum -c -
+          file=blood-0.0.19-linux-x86_64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/anomalyco/blood/releases/download/v0.0.19/$file" -o "$file"
+          echo "1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  $file" > SHA256SUMS.txt
+          sh install.sh --version 0.0.19 --archive "$file" --checksums SHA256SUMS.txt
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Build and test
+        run: |
+          clang --version
+          git version --build-options
+          blood check
+          blood lint
+          blood test
+          blood build --release -o rete
+          python3 tests/git.py
+          python3 tests/parity.py
+          python3 bench.py

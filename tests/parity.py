@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Adapted 2026-12-22 from Git v2.56.1 t/t0013-sha1dc.sh, Git contributors.
+# See NOTICES.md. Both PDFs must be rejected by Rete's raw detector.
 """Differential tests for Rete's SHA1DC mode. Run from the repository root."""
 import ctypes as ct
 import hashlib
@@ -66,9 +69,26 @@ def fixture(name):
 
 
 def run(root):
-    for file in ["checks.blood", "detector.blood", "package.blood"]:
-        shutil.copy(file, root)
-    (root / "main.blood").write_text(DRIVER)
+    shutil.copy("package.blood", root)
+    pure = Path("checks.blood").exists()
+    if pure:
+        for file in ["checks.blood", "detector.blood"]:
+            shutil.copy(file, root)
+        driver = DRIVER
+    else:
+        shutil.copy("bridge.c", root)
+        shutil.copytree("vendor", root / "vendor")
+        prefix = Path("main.blood").read_text().split("priv fn blob_id")[0]
+        driver = prefix + DRIVER.split("namespace rete")[1].split("    let tests =")[0] + "    0\n}\n"
+        driver = driver.replace("needs { std.sys.Fs,", "needs { Detector, std.sys.Fs,")
+        driver = driver.replace("pub fn main()", "priv fn verify()")
+        driver += """pub fn main() -> u8 {
+    provide { Detector, std.sys.Host } {
+        verify() catch { std.sys.IoError { .. } => 128 }
+    }
+}
+"""
+    (root / "main.blood").write_text(driver)
     subprocess.run(["blood", "build", "--release", "-o", "driver"], cwd=root, check=True)
     lib = root / "ref.so"
     subprocess.run(["cc", "-shared", "-fPIC", "-O3", "bridge.c", "vendor/sha1dc/sha1.c",
@@ -102,7 +122,7 @@ def run(root):
         for _ in range(2048):
             add(rng.randbytes(rng.randrange(8192)))
     with (root / "checks").open("wb") as stream:
-        for _ in range(100000):
+        for _ in range(100000 if pure else 0):
             words = rng.randbytes(320)
             mask = ct.c_uint32()
             ref.ubc_check(words, ct.byref(mask))
@@ -110,7 +130,7 @@ def run(root):
     got = subprocess.check_output([root / "driver"], cwd=root, text=True).splitlines()
     if got != expected:
         raise RuntimeError("raw SHA1DC decisions or digests differ from C")
-    print(f"{len(got)} raw messages including 5 fixtures and 100000 filter checks matched C")
+    print(f"{len(got)} raw messages including 5 fixtures and {100000 if pure else 0} filter checks matched C")
 
 
 with tempfile.TemporaryDirectory() as folder:
