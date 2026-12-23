@@ -3,7 +3,7 @@
 Experimental Git plumbing in [Blood](https://github.com/anomalyco/blood), named after
 the rete mirabile, a branching network of blood vessels in animals.
 
-Rete implements `hash-object --no-filters FILE...` for SHA-1 blobs. It computes
+Rete implements `hash-object --no-filters [--] [FILE...]` for SHA-1 blobs. It computes
 object IDs locally without invoking Git or writing objects. Blood handles Git framing,
 file access, scheduling, and ordered output.
 
@@ -64,3 +64,21 @@ Run `sh build-gcc.sh` then `python3 bench.py ./rete-gcc`. The script builds
 the same SHA1DC and bridge with GCC and runs the Blood tests in an isolated
 directory. Blood still uses Clang. This leaves the default executable intact.
 Compare repeated runs on the same host before choosing a compiler.
+
+## Git compatibility suite
+
+Run `python3 tests/git.py` after building. The tests compare IDs, exit status,
+error presence, output order, and absence of object writes. The suite includes
+empty input lists, the optional `--` delimiter, CRLF attributes, unusual paths,
+missing files, binary data, and batch and mapping thresholds. Run
+`python3 tests/parity.py` for raw SHA1DC decisions. It needs a C compiler and
+downloads pinned upstream fixtures unless given a local fixture directory.
+
+These cases adapt the relevant portions of Git's t1007 and t0013. They cover
+the supported file-only SHA-1 mode. They do not establish compatibility with
+Git's other commands, stdin, writes, or all diagnostics.
+
+## License
+
+GPL-2.0-only for Rete. See [COPYING](COPYING) and [credits and third-party
+licenses](NOTICES.md) for Git contributors, Marc Stevens, Dan Shumow and Anomaly.

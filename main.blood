@@ -47,18 +47,28 @@ priv fn emit(oid: Option<str>) -> bool needs { std.sys.Stdio } fails { std.sys.I
 }
 
 priv fn run(args: Vec<str>) -> u8 needs { Detector, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
-    if args.len() < 3 || args[0] != "hash-object" || args[1] != "--no-filters" {
-        std.sys.Stdio.eprintln("usage: rete hash-object --no-filters FILE...")
+    if args.len() < 2 || args[0] != "hash-object" || args[1] != "--no-filters" {
+        std.sys.Stdio.eprintln("usage: rete hash-object --no-filters [--] [FILE...]")
         return 129
     }
-    // Two fixed arguments precede the batch of paths.
-    if args.len() >= 18 {
-        let ids = std.tasks.par_map_dynamic(args.view_of()[2..args.len()], 4, |path: str| { worker(path) })
+    let first: u64 = if args.len() > 2 && args[2] == "--" { 3 } else { 2 }
+    if first == 2 {
+        let j: u64 = first
+        while j < args.len() {
+            if args[j].starts_with("-") && args[j] != "-" {
+                std.sys.Stdio.eprintln("unsupported hash-object option")
+                return 129
+            }
+            j += 1
+        }
+    }
+    if args.len() - first >= 16 {
+        let ids = std.tasks.par_map_dynamic(args.view_of()[first..args.len()], 4, |path: str| { worker(path) })
         for item in ids {
             if !emit(item.clone()?)? { return 128 }
         }
     } else {
-        let i: u64 = 2
+        let i: u64 = first
         while i < args.len() {
             if !emit(hash_file(args[i])?)? { return 128 }
             i += 1
