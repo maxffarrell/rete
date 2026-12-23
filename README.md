@@ -57,3 +57,10 @@ Use stable regular files with UTF-8 paths up to 256 MiB per file. Concurrent
 truncation of a memory-mapped file can crash the process. No stdin, extra flags,
 repository discovery, SHA-256, filters, or object writes. Error wording differs
 from Git. This is experimental software.
+
+### Optional GCC comparison on Linux
+
+Run `sh build-gcc.sh` then `python3 bench.py ./rete-gcc`. The script builds
+the same SHA1DC and bridge with GCC and runs the Blood tests in an isolated
+directory. Blood still uses Clang. This leaves the default executable intact.
+Compare repeated runs on the same host before choosing a compiler.

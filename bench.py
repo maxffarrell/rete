@@ -1,12 +1,13 @@
 """Check compatibility, then measure paired CLI executions in a temporary directory."""
 import pathlib
+import sys
 import random
 import statistics
 import subprocess
 import tempfile
 import time
 
-binary = str(pathlib.Path(__file__).resolve().with_name("rete"))
+binary = str(pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().with_name("rete"))
 rng = random.Random(2026)
 
 
