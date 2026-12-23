@@ -1,0 +1,6 @@
+Package {
+    name: "rete"
+    version: "0.1.0"
+    entry: "rete.main"
+    ffi: Ffi { symbols: ["rete_digest"], common: Link { c_sources: ["bridge.c", "vendor/sha1dc/sha1.c", "vendor/sha1dc/ubc_check.c"], c_flags: ["-O3"] } }
+}

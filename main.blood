@@ -1,0 +1,80 @@
+namespace rete
+
+priv shareable extern service Detector {
+    fn digest(header: [u8], data: [u8], mut out: [u8]) -> i32 = "rete_digest";
+}
+
+priv fn digest(header: [u8], data: [u8]) -> Option<str> needs { Detector } {
+    let result: [u8; 20] = [0u8; 20]
+    if Detector.digest(header, data, mut result) != 0 { return .None }
+    .Some(std.enc.hex_str(result))
+}
+
+priv fn blob_id(data: [u8]) -> Option<str> needs { Detector } {
+    digest("blob ${data.len}\0", data)
+}
+
+priv fn hash_file(path: str) -> Option<str> needs { Detector, std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .ReadNonBlock)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let st = std.sys.Fs.stat_fd(fd)?
+    if !(st.kind is .File) || st.len > 268435456 {
+        fail std.sys.io(.Invalid, path)
+    }
+    if st.len >= 65536 {
+        let map = std.sys.Fs.mmap_ro_fd(fd)?
+        defer { let _ = try std.ReadMap.close(move map); () }
+        return blob_id(std.ReadMap.view_of(map))
+    }
+    let buf = std.bytes.Bytes.with_capacity(st.len + 1)
+    while std.sys.Fs.read_some_max(fd, mut buf, st.len + 1)? > 0 {
+        if buf.view_of().len > st.len { fail std.sys.io(.Invalid, path) }
+    }
+    blob_id(buf.view_of())
+}
+
+priv fn worker(path: str) -> Result<Option<str>, std.sys.IoError> needs { Detector, std.sys.Fs } {
+    try hash_file(path)
+}
+
+priv fn emit(oid: Option<str>) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(id) = oid else {
+        std.sys.Stdio.eprintln("fatal: SHA-1 collision detected")
+        return false
+    }
+    std.sys.Stdio.write_out("$id\n")?
+    true
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { Detector, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    if args.len() < 3 || args[0] != "hash-object" || args[1] != "--no-filters" {
+        std.sys.Stdio.eprintln("usage: rete hash-object --no-filters FILE...")
+        return 129
+    }
+    // Two fixed arguments precede the batch of paths.
+    if args.len() >= 18 {
+        let ids = std.tasks.par_map_dynamic(args.view_of()[2..args.len()], 4, |path: str| { worker(path) })
+        for item in ids {
+            if !emit(item.clone()?)? { return 128 }
+        }
+    } else {
+        let i: u64 = 2
+        while i < args.len() {
+            if !emit(hash_file(args[i])?)? { return 128 }
+            i += 1
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Detector, std.tasks.Tasks = std.tasks.PoolTasks } {
+        run(std.os.args()) catch { std.sys.IoError { .. } => { std.sys.Stdio.eprintln("rete: file or output error"); 128 } }
+    }
+}
+
+test "empty blob" {
+    provide { Detector } {
+        assert blob_id("") == .Some("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
+    }
+}
