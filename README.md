@@ -1,5 +1,7 @@
 # Rete
 
+> **Omega experiment** — [Build the integrated executable, run parity tests and inspect peak RSS and timing results](native/README.md). The instructions below describe the Blood baseline.
+
 Experimental Git plumbing in [Blood](https://github.com/anomalyco/blood), named after
 the rete mirabile, a branching network of blood vessels in animals.
 

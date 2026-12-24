@@ -1,0 +1,139 @@
+target x86linux
+om2
+note The three read sizes select host operations in native/host.c.
+text cmd "hash-object"
+text opt "--no-filters"
+text hexes "0123456789abcdef"
+text problem "rete: invalid arguments, file error or collision"
+
+fn same a view uchar * b view uchar * to int
+if ne len a len b
+ret 0
+end
+for j ulong len a
+if ne get a j get b j
+ret 0
+end
+end
+ret 1
+end
+
+fn blob fd int b edit uchar * to int
+meta = read fd b 0 24
+if ne meta 24
+ret 128
+end
+size = ulong 0
+for j ulong 4
+size = add mul size 256 ulong get b sub 19 j
+end
+put b 0 98
+put b 1 108
+put b 2 111
+put b 3 98
+put b 4 32
+last = ulong 5
+x = div size 10
+while ne x 0
+last = add last 1
+x = div x 10
+end
+put b add last 1 0
+x = size
+while true
+put b last uchar add 48 rem x 10
+x = div x 10
+if eq x 0
+break
+end
+last = sub last 1
+end
+if lt size 65536
+got = read fd b 24 65536
+if ne got long size
+ret 128
+end
+end
+count = read fd b 0 65560
+if ne count 20
+ret 128
+end
+line = new uchar 41 0
+for k ulong 20
+v = ulong get b k
+put line mul k 2 get hexes div v 16
+put line add mul k 2 1 get hexes rem v 16
+end
+put line 40 10
+w = write 1 line 0 41
+if ne w 41
+ret 128
+end
+ret 0
+end
+
+fn run to int
+c = ulong argcnt
+if lt c 3
+ret 129
+end
+p = new uchar 4096 0
+n = argread 1 p 0 4096
+if ne n 11
+ret 129
+end
+if eq same part p 0 11 cmd 0
+ret 129
+end
+n = argread 2 p 0 4096
+if ne n 12
+ret 129
+end
+if eq same part p 0 12 opt 0
+ret 129
+end
+first = ulong 3
+if gt c 3
+n = argread 3 p 0 4096
+if and eq n 2 and eq get p 0 45 eq get p 1 45
+first = ulong 4
+end
+end
+if eq first 3
+i = first
+while lt i c
+n = argread i p 0 4096
+if and gt n 1 eq get p 0 45
+ret 129
+end
+i = add i 1
+end
+end
+b = new uchar 65560 0
+j = first
+while lt j c
+n = argread j p 0 4096
+if le n 0
+ret 128
+end
+f = fopen p 0 ulong n 2048 0
+if lt f 0
+ret 128
+end
+rc = blob int f b
+closed = fclose int f
+if or ne rc 0 ne closed 0
+ret 128
+end
+j = add j 1
+end
+ret 0
+end
+
+fn main to int
+status = run
+if ne status 0
+w = write 2 problem 0 len problem
+end
+ret status
+end
