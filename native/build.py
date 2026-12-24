@@ -41,7 +41,7 @@ def build(tmp):
     asm.write_text(f'.section .frontend,"ax",@progbits\n.incbin "{image}"\n')
     if not __debug__:
         raise RuntimeError("build with Python assertions enabled")
-    run('gcc','-O3','-fPIC','-nostartfiles','-no-pie','-Wl,-z,noexecstack',
+    run('gcc','-O3','-fPIC','-pthread','-nostartfiles','-no-pie','-Wl,-z,noexecstack',
         '-Wl,-Ttext-segment=0x800000,--section-start=.frontend=0x400000,--section-start=.gate=0x600000',
         '-Wl,-e,'+hex(0x400000+entry-base),asm,'native/gate.S','native/host.c',
         'bridge.c','vendor/sha1dc/sha1.c','vendor/sha1dc/ubc_check.c','-o','rete')

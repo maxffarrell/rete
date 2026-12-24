@@ -5,7 +5,20 @@ task {
   buf line[41];
   buf hex[16];
 
-  proc blob(fd) {
+  proc emitid() {
+    var i=0;
+    while i<20 {
+      let b=block[i];
+      line[i*2]=hex[b/16];
+      line[i*2+1]=hex[b%16];
+      i=i+1;
+    }
+    line[40]=10;
+    write(1,line,0,41);
+    return 0;
+  }
+
+  proc blob(fd,parallel) {
     try let amount=read(fd,block,0,24) else { return 128; }
     if amount!=24 { return 128; }
     var size=0;
@@ -17,21 +30,30 @@ task {
     let start=put(block,0,"blob ");
     let end=putnum(block,start,size);
     block[end]=0;
+    if parallel==4 {
+      try let queued=read(fd,block,0,25) else { return 128; }
+      if queued!=25 { return 128; }
+      return 0;
+    }
     if size<65536 {
       try let got=read(fd,block,24,65536) else { return 128; }
       if got!=size { return 128; }
     }
     try let count=read(fd,block,0,65560) else { return 128; }
     if count!=20 { return 128; }
-    var i=0;
-    while i<20 {
-      let b=block[i];
-      line[i*2]=hex[b/16];
-      line[i*2+1]=hex[b%16];
+    return emitid();
+  }
+
+  proc files(first,parallel) {
+    var i=first;
+    while i<argc() {
+      try let lenpath=arg(i,path) else { return 128; }
+      try let fd=open(path,lenpath) else { return 128; }
+      let status=blob(fd,parallel);
+      close(fd);
+      if status!=0 { return status; }
       i=i+1;
     }
-    line[40]=10;
-    write(1,line,0,41);
     return 0;
   }
 
@@ -53,16 +75,20 @@ task {
     }
     let digits=put(hex,0,"0123456789abcdef");
     if digits!=16 { return 128; }
-    i=first;
-    while i<argc() {
-      try let lenpath=arg(i,path) else { return 128; }
-      try let fd=open(path,lenpath) else { return 128; }
-      let status=blob(fd);
-      close(fd);
-      if status!=0 { return status; }
-      i=i+1;
+    var parallel=0;
+    if argc()-first>=16 {
+      parallel=read(argc()-first,block,0,26);
     }
-    return 0;
+    let status=files(first,parallel);
+    if parallel==4 {
+      while parallel==4 {
+        try let got=read(0,block,0,20) else { return 128; }
+        if got==0 { return status; }
+        if got!=20 { return 128; }
+        if emitid()!=0 { return 128; }
+      }
+    }
+    return status;
   }
   proc main() {
     let code=run();
