@@ -1,0 +1,17 @@
+extern "C" {
+    fn __read(fd: i32, buf: &mut [u8; 65536], n: i64) -> i64;
+    fn __write(fd: i32, buf: &[u8; 65536], n: i64) -> i64;
+}
+fn main() ~ Environment + Console + Foreign {
+    let mut buf: [u8; 65536] = [0u8; 65536];
+    let size: String = args_get(1);
+    print!("blob {}", size);
+    unsafe {
+        __write(1, &buf, 1);
+        while true {
+            n := __read(0, &mut buf, 65536);
+            if n <= 0 { break; }
+            __write(1, &buf, n);
+        }
+    }
+}

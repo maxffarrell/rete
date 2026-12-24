@@ -1,0 +1,36 @@
+target x86linux
+omi
+om2
+fn flushbuf(b: view uchar *, n: ulong) -> ulong {
+  let p = ulong(0);
+  while p < n {
+    let r = write(1, b, p, n-p);
+    if r <= 0 { exit(3); }
+    p = p + ulong(r);
+  }
+  return 0;
+}
+fn frame(s: view uchar *) -> long {
+  let c = ulong(argcnt()); if c != 2 { return 2; }
+  if len(s) > 20 { return 2; }
+  let b = new [uchar; 65536](0);
+  b[0] = 98;
+  b[1] = 108;
+  b[2] = 111;
+  b[3] = 98;
+  b[4] = 32;
+  let i = ulong(0);
+  while i < len(s) {
+    b[5+i] = s[i];
+    i = i + 1;
+  }
+  let first = flushbuf(b, 6+i);
+  while true {
+    let r = read(0, b, 0, 65536);
+    if r < 0 { return 3; }
+    if r == 0 { break; }
+    let more = flushbuf(b, ulong(r));
+  }
+  return 0;
+}
+fn main() -> int { let result = frame(argview(1)); if result != 0 { return 3; } return 0; }

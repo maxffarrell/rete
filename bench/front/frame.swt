@@ -1,0 +1,26 @@
+module frame
+use std.env (arg_at)
+use std.os (read_fd, write_fd)
+
+fn send(ref data: Bytes) io fails IoError -> Unit {
+  var off = 0usize
+  while off < data.len() {
+    let n = write_fd(1i32, data, off)?
+    off += n
+  }
+}
+
+fn main() io fails IoError -> Unit {
+  let size = arg_at(1usize) else { return }
+  var header = Bytes.from_string("blob " + size)
+  header.push(0u8)
+  send(header)?
+  var data = Bytes.filled(65536usize, 0u8)
+  loop {
+    let n = read_fd(0i32, inout data, 0usize, 65536usize)?
+    if n == 0usize { return }
+    data.truncate(n)
+    send(data)?
+    if n < 65536usize { return }
+  }
+}

@@ -1,0 +1,17 @@
+task {
+  buf data[65536];
+  buf digits[24];
+  proc main() {
+    let n = arg(1, digits);
+    let start = put(data, 0, "blob ");
+    let end = putnum(data, start, parse64(digits, 0, n));
+    data[end] = 0;
+    write(1, data, 0, end + 1);
+    var count = read(0, data, 0, len(data));
+    while count > 0 {
+      write(1, data, 0, count);
+      count = read(0, data, 0, len(data));
+    }
+    return 0;
+  }
+}
